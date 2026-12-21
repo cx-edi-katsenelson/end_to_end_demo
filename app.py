@@ -1,4 +1,6 @@
 """Demo REST service. INTENTIONALLY VULNERABLE - for security scanning demos only."""
+import ast
+
 from flask import Flask, jsonify, request
 
 app = Flask(__name__)
@@ -18,7 +20,14 @@ def data():
     payload = request.get_json(silent=True)
     if not isinstance(payload, dict) or "expression" not in payload:
         return jsonify(error="JSON body with an 'expression' field is required"), 400
-    result = eval(payload["expression"])  # CODE INJECTION: user input passed to eval
+    expression = payload["expression"]
+    if not isinstance(expression, str):
+        return jsonify(error="'expression' must be a string"), 400
+    try:
+        # Only Python literals are accepted; arbitrary code is never executed.
+        result = ast.literal_eval(expression)
+    except (ValueError, SyntaxError, TypeError, MemoryError, RecursionError):
+        return jsonify(error="'expression' must be a valid Python literal"), 400
     return jsonify(result=str(result)), 200
 
 
