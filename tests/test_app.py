@@ -19,10 +19,36 @@ def test_health_rejects_post(client):
     assert client.post("/").status_code == 405
 
 
-def test_data_post_evaluates_expression(client):
-    resp = client.post("/data", json={"expression": "1 + 2"})
+def test_data_post_evaluates_literal(client):
+    resp = client.post("/data", json={"expression": "3"})
     assert resp.status_code == 200
     assert resp.get_json() == {"result": "3"}
+
+
+def test_data_post_evaluates_literal_container(client):
+    resp = client.post("/data", json={"expression": "[1, 2, {'a': 3}]"})
+    assert resp.status_code == 200
+    assert resp.get_json() == {"result": "[1, 2, {'a': 3}]"}
+
+
+@pytest.mark.parametrize(
+    "expression",
+    [
+        "__import__('os').system('id')",
+        "__import__('os').getcwd()",
+        "open('/etc/passwd').read()",
+        "().__class__.__bases__",
+        "1 + 2",
+        "",
+    ],
+)
+def test_data_rejects_code_execution(client, expression):
+    resp = client.post("/data", json={"expression": expression})
+    assert resp.status_code == 400
+
+
+def test_data_rejects_non_string_expression(client):
+    assert client.post("/data", json={"expression": 5}).status_code == 400
 
 
 def test_data_rejects_get(client):
